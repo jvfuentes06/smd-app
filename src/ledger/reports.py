@@ -1,35 +1,43 @@
-"""Calculations over transactions. They only compute: no printing, no files."""
+"""Calculations on transactions. No files, no printing: data in, data out."""
 
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from decimal import Decimal
 
+from ledger.models import Transaction
 
-def balance_by_account(transactions):
-    """Adds up the amounts of each account."""
-    totals = defaultdict(Decimal)
+TRANSFER = "transfer"
+
+
+def totals_by(
+    transactions: Iterable[Transaction], key: Callable[[Transaction], str]
+) -> dict[str, Decimal]:
+    """Adds up the amounts of the transactions for each value of `key`."""
+    totals: dict[str, Decimal] = defaultdict(Decimal)
     for t in transactions:
-        totals[t.account] += t.amount
+        totals[key(t)] += t.amount
     return dict(totals)
 
 
-def spending_by_category(transactions):
-    """Adds up the spending of each category, biggest spending first.
-
-    Transfers between accounts are not spending, and income is not either.
-    """
-    totals = defaultdict(Decimal)
-    for t in transactions:
-        if t.amount < 0 and t.category != "transfer":
-            totals[t.category] += t.amount
-    return dict(sorted(totals.items(), key=lambda item: item[1]))
+def is_spending(t: Transaction) -> bool:
+    """Money that left the accounts: negative, and not a transfer between them."""
+    return t.amount < 0 and t.category != TRANSFER
 
 
-def monthly_totals(transactions):
-    """For each month ('YYYY-MM'), returns (income, spending). Transfers are ignored."""
-    months = defaultdict(lambda: [Decimal(0), Decimal(0)])
-    for t in transactions:
-        if t.category == "transfer":
-            continue
-        month = f"{t.date.year:04d}-{t.date.month:02d}"
-        months[month][0 if t.amount > 0 else 1] += t.amount
-    return {m: (v[0], v[1]) for m, v in sorted(months.items())}
+def balances(transactions: Iterable[Transaction]) -> dict[str, Decimal]:
+    """The balance of each account, by account name."""
+    totals = totals_by(transactions, key=lambda t: t.account)
+    return dict(sorted(totals.items()))
+
+
+def spending_by_category(transactions: Iterable[Transaction]) -> dict[str, Decimal]:
+    """The spending of each category, as positive amounts, largest first."""
+    spending = [t for t in transactions if is_spending(t)]
+    totals = totals_by(spending, key=lambda t: t.category)
+    return {c: -total for c, total in sorted(totals.items(), key=lambda item: item[1])}
+
+
+def net_by_month(transactions: Iterable[Transaction]) -> dict[str, Decimal]:
+    """Income minus spending of each month (`2026-01`...), transfers included."""
+    totals = totals_by(transactions, key=lambda t: t.date.strftime("%Y-%m"))
+    return dict(sorted(totals.items()))
