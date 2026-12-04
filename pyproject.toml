@@ -25,4 +25,4 @@ dev = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "T20"]
+select = ["E", "F", "I", "B", "UP", "SIM"]
