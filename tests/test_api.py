@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from ledger import api, storage
+from ledger import api, settings, storage
 from tests.test_storage import import_sample
 
 
@@ -91,3 +91,30 @@ def test_spending_report(client):
 
 def test_months_report(client):
     assert client.get("/api/reports/months").json() == {"2026-01": "2254.80"}
+
+
+ORIGIN = settings.CORS_ORIGINS[0]
+
+
+def test_cors_allows_a_listed_origin(client):
+    response = client.get("/api/accounts", headers={"Origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == ORIGIN
+
+
+def test_cors_ignores_an_unlisted_origin(client):
+    response = client.get("/api/accounts", headers={"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_preflight(client):
+    response = client.options(
+        "/api/transactions",
+        headers={
+            "Origin": ORIGIN,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == ORIGIN
+    assert "POST" in response.headers["access-control-allow-methods"]
