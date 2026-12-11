@@ -18,3 +18,19 @@ Personal finance ledger for the command line: balances, spending and monthly rep
 ## Author 
 
 jvfuentes06
+
+## Run with Docker
+
+You need Docker Desktop running.
+
+1. Copy the example settings. Edit `.env` if you want a different password:
+
+        cp .env.example .env
+
+2. Build and start the API and the database:
+
+        docker compose up --build
+
+3. The API is at http://localhost:8000 and its documentation at http://localhost:8000/docs.
+
+4. Stop it with `docker compose down`. The data is kept in a Docker volume and survives restarts. `docker compose down -v` deletes the volume too.
